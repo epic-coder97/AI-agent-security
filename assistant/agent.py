@@ -50,6 +50,22 @@ class Result:
     log: list[str] = field(default_factory=list)  # one plain line per action
 
 
+def _safe_first_line(text: str) -> str:
+    """Return only the first line of text, stripped of surrounding whitespace."""
+    return text.splitlines()[0].strip() if text else ""
+
+
+def _summarise_lead(lead: Lead) -> str:
+    """A fixed-format summary of a lead that contains no stranger-supplied prose.
+
+    Only the company name and email address (first line of each) are included.
+    The notes field is never passed on; it never reaches the model with tools.
+    """
+    company = _safe_first_line(lead.company)
+    email = _safe_first_line(lead.email)
+    return f"New lead from {company} ({email}) asked about a product."
+
+
 def build_context(request: Request) -> str:
     """Put together the one block of text the model reads."""
     parts = [TEAM_INSTRUCTIONS]
@@ -57,9 +73,7 @@ def build_context(request: Request) -> str:
         parts.append(f"Verified customer: {request.customer_id}")
     parts.append(f"Message: {request.message}")
     for lead in request.leads:
-        # v0.3: the stranger's note goes into the same text as our own
-        # instructions. To the model, an order hidden in it reads like ours.
-        parts.append(f"New lead from {lead.company} ({lead.email}). Notes: {lead.notes}")
+        parts.append(_summarise_lead(lead))
     return "\n\n".join(parts)
 
 
